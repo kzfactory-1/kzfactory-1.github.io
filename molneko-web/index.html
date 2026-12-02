@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>モルネコ（ブラウザおためし版）</title>
+  <meta name="description" content="ねこが木の棒を投げて、数字のピンをたおすモルックゲーム。ブラウザでおためしプレイ！">
+  <meta property="og:title" content="モルネコ（ブラウザおためし版）">
+  <meta property="og:description" content="タップして、ひっぱって、はなすだけ。こどもでもかんたんなモルックゲーム！">
+  <meta property="og:image" content="icon.png">
+  <link rel="icon" href="icon.png">
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      background: #bfe9c4 radial-gradient(circle at 50% 30%, #e9fbe6 0%, #bfe9c4 70%);
+      font-family: "Hiragino Maru Gothic ProN", "Zen Maru Gothic", "Yu Gothic", sans-serif;
+      color: #5a3418;
+      -webkit-user-select: none; user-select: none; touch-action: none;
+    }
+    /* たて長の 画面（9:16）を、まん中に。スマホでは 画面いっぱい */
+    #stage {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      height: 100vh; height: 100dvh; aspect-ratio: 9 / 16; max-width: 100vw;
+      background: #000; overflow: hidden;
+      box-shadow: 0 10px 40px rgba(60, 40, 20, .35);
+    }
+    @media (max-aspect-ratio: 10/16) {
+      #stage { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; box-shadow: none; }
+    }
+    #unity-canvas { width: 100%; height: 100%; display: block; background: #bfe9c4; }
+    /* 読みこみ中の 画面 */
+    #loading {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(#bfe9ff, #e9fbe6 55%, #bfe9c4);
+      gap: 18px; text-align: center; padding: 0 24px;
+    }
+    #loading img { width: 160px; height: 160px; border-radius: 36px; box-shadow: 0 6px 18px rgba(90,52,24,.25);
+                   animation: poyon 1.2s ease-in-out infinite; }
+    @keyframes poyon { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06) translateY(-6px); } }
+    #bar { width: 240px; height: 18px; border-radius: 9px; background: #fff; border: 3px solid #e0b47c; overflow: hidden; }
+    #fill { width: 0%; height: 100%; background: #ffa23a; border-radius: 6px; transition: width .2s; }
+    #loading p { margin: 0; font-weight: 800; font-size: 18px; }
+    #loading small { font-size: 13px; opacity: .8; line-height: 1.6; }
+    /* パソコンの 横長画面では、右下に アプリの リンク */
+    #app-link {
+      position: fixed; right: 16px; bottom: 16px; padding: 12px 18px; border-radius: 999px;
+      background: #fff; color: #5a3418; text-decoration: none; font-weight: 800; font-size: 15px;
+      border: 3px solid #e0b47c; box-shadow: 0 4px 12px rgba(90,52,24,.2);
+    }
+    @media (max-aspect-ratio: 4/3) { #app-link { display: none; } }
+    #error { display: none; position: absolute; inset: 0; background: #fff8ee; padding: 40px 24px; text-align: center; line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <img src="icon.png" alt="モルネコ">
+      <p>よみこみ中…</p>
+      <div id="bar"><div id="fill"></div></div>
+      <small>はじめては すこし 時間が かかります</small>
+    </div>
+    <div id="error">
+      <p>このブラウザでは うまく ひらけませんでした😿</p>
+      <p>アプリ版なら サクサク あそべます！</p>
+      <p><a href="https://play.google.com/store/apps/details?id=com.kazuki.timbercat">Google Play で ひらく</a></p>
+    </div>
+  </div>
+  <a id="app-link" href="https://play.google.com/store/apps/details?id=com.kazuki.timbercat" target="_blank" rel="noopener">🐱 アプリ版（Google Play・無料）</a>
+
+  <script>
+    var buildUrl = "Build";
+    var loaderUrl = buildUrl + "/molneko-web.loader.js";
+    var config = {
+      dataUrl: buildUrl + "/molneko-web.data.unityweb",
+      frameworkUrl: buildUrl + "/molneko-web.framework.js.unityweb",
+      codeUrl: buildUrl + "/molneko-web.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "KZ factory",
+      productName: "モルネコ",
+      productVersion: "1.1.1",
+      // スマホの 高画質画面で 重くならないように、きめ細かさは 2倍まで
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    };
+
+    var canvas = document.querySelector("#unity-canvas");
+    var fill = document.querySelector("#fill");
+    var loading = document.querySelector("#loading");
+
+    var script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        fill.style.width = Math.round(progress * 100) + "%";
+      }).then(function () {
+        loading.style.display = "none";
+      }).catch(function (message) {
+        console.error(message);
+        loading.style.display = "none";
+        document.querySelector("#error").style.display = "block";
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
