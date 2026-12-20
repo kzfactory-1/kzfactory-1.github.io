@@ -405,7 +405,7 @@ const BGM=(()=>{
       if(bus&&ac){const n=ac.currentTime;bus.gain.cancelScheduledValues(n);bus.gain.setValueAtTime(bus.gain.value,n);bus.gain.linearRampToValueAtTime(on?VOL:0,n+.2)}return on},
     pump(){try{pump()}catch(_){}},
     pause(){if(timer){clearTimeout(timer);timer=null}},
-    resume(){if(cur&&!timer){cur.next=ac?ac.currentTime+.1:0;tick()}}
+    resume(){if(!cur||!ac)return;if(cur.next<ac.currentTime-.25)cur.next=ac.currentTime+.1;if(!timer)tick()}
   };
 })();
 function bgmScene(){
@@ -766,7 +766,10 @@ $('homeBtn').addEventListener('click',()=>{adsAfterOver();$('res').classList.rem
   mark()}
 if(GC){for(const id of ['rankBtn','rRank']){const b=$(id);b.hidden=false;b.addEventListener('click',()=>{initAudio();openRanking()})}}
 $('startBtn').addEventListener('click',start);
-document.addEventListener('pointerdown',()=>{initAudio()},{once:true,capture:true});
+// 画面をさわるたびに、止まっている音を起こす（電話・通知・広告などで音が止まったときの復帰用）
+document.addEventListener('pointerdown',()=>{initAudio();try{BGM.resume()}catch(_){}},{capture:true});
+// さわらなくても、止まっていたら2秒ごとに起こしてみる
+setInterval(()=>{if(ac&&ac.state!=='running'&&document.visibilityState==='visible'){ac.resume().then(()=>{try{BGM.resume()}catch(_){}}).catch(()=>{})}},2000);
 {const b=$('bgmBtn');const lab=()=>{b.textContent='BGM：'+(BGM.isOn()?'オン':'オフ');b.setAttribute('aria-pressed',BGM.isOn())};lab();b.addEventListener('click',()=>{initAudio();BGM.toggle();lab()})}$('rBtn').addEventListener('click',start);
 $('revBtn').addEventListener('click',()=>{initAudio();if(NATIVE)reviveWithAd();else revive()});
 if(NATIVE)$('revBtn').textContent='動画を見て復活（1回だけ）';
