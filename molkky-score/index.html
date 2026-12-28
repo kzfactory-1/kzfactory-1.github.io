@@ -56,7 +56,7 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
   <div class="teams" id="tset"></div>
   <div class="first"><b>先攻は？</b><div id="firstSel"></div></div>
   <button class="go" id="start">しあい スタート！</button>
-  <div class="app"><div><b>モルネコで あそぶ</b><span>ねこと モルックで たいせん！ アプリは むりょう</span></div><div class="appbtns"></div></div>
+  <div class="app"><div><b>モルネコに もどる</b><span>ゲームで ねこと モルックの つづきを しよう</span></div><div class="appbtns"></div></div>
   <div class="hist"><h2>ほぞんした しあい</h2><div id="hist"></div></div>
   <p class="note">試作です。記録はこの端末のブラウザにだけ保存されます。</p>
 </section>
@@ -163,7 +163,7 @@ table.sc{border-collapse:separate;border-spacing:3px;font-weight:800;width:max-c
 <div class="ov hide" id="ovPad"><div class="sheet"><button class="close" data-close>とじる</button><h3 id="padT"></h3><div class="pad" id="pad"></div><p class="hint">1本だけ倒れたら → ピンの数字。2本以上 → 倒れた本数。</p></div></div>
 <div class="ov hide" id="ovList"><div class="sheet"><button class="close" data-close>とじる</button><h3 id="listT">スコア表</h3><div class="win" id="winT"></div><div class="scroll" id="list"></div>
   <div class="row2"><button id="save" class="p" disabled>じどうで ほぞん</button><button id="img">画像にする</button><button id="again">もういちど</button><button id="home">はじめに もどる</button></div>
-  <div class="app"><div><b>モルネコで あそぶ</b><span>つぎは ねこと たいせん！</span></div><div class="appbtns"></div></div>
+  <div class="app"><div><b>モルネコに もどる</b><span>つぎは ゲームで ねこと たいせん！</span></div><div class="appbtns"></div></div>
   <div id="shotBox" class="hide"><p class="hint">画像を長押し（パソコンは右クリック）で保存できます。</p><img id="shot" alt="スコア表の画像"></div>
 </div></div>
 
@@ -283,10 +283,12 @@ function celebrate(){
 function endWin(){clearTimeout(winTimer);cancelAnimationFrame(fxRaf);if($('ovWin').classList.contains('hide'))return;$('ovWin').classList.add('hide');openList()}
 
 // ---- モルネコアプリへ ----
-const STORE={ios:'https://apps.apple.com/jp/app/id6840570141',and:'https://play.google.com/store/apps/details?id=com.kazuki.timbercat'};
-{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);
- const L=[!and&&['App Store',STORE.ios],!ios&&['Google Play',STORE.and]].filter(Boolean);
- document.querySelectorAll('.appbtns').forEach(el=>el.innerHTML=L.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(''))}
+// アプリから開く前提：「モルネコに もどる」でアプリを開く
+// iPhone は molneko:// （Unity の Supported URL schemes に molneko を入れる）、Android はパッケージ名で開く
+const BACK={ios:'molneko://',and:'intent:#Intent;package=com.kazuki.timbercat;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end'};
+{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document),and=/Android/.test(ua);
+ const url=ios?BACK.ios:and?BACK.and:null;
+ document.querySelectorAll('.appbtns').forEach(el=>el.innerHTML=url?`<a href="${url}">◀ モルネコに もどる</a>`:'<span style="font-size:13px">スマホの モルネコから ひらいてね</span>')}
 
 // ---- score list ----
 function openList(){
