@@ -31,6 +31,9 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
 .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
 .tset{background:var(--card);border-radius:22px;padding:12px;border-top:10px solid var(--tc)}
 .tset b{display:block;margin-bottom:6px}
+.pcnt{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:4px}
+.pcnt button{width:52px;background:var(--tc);color:#fff;font-weight:800;font-size:24px;box-shadow:0 3px 0 #0002}
+.pcnt button:disabled{opacity:.35;cursor:default}.pcnt span{font-weight:800;font-size:18px;min-width:3em;text-align:center}
 .tset input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid #0001;background:var(--bg);color:var(--ink);margin-bottom:6px}
 .first{background:var(--card);border-radius:22px;padding:12px;margin-bottom:14px}
 .first b{display:block;margin-bottom:8px;font-size:18px}
@@ -172,11 +175,14 @@ table.sc{border-collapse:separate;border-spacing:3px;font-weight:800;width:max-c
 const $=i=>document.getElementById(i);
 const COL=['var(--a)','var(--b)','var(--c)'], HEX=['#f3a23c','#7fa6e0','#7fc77a'];
 const MODES=[{id:'1v1',t:2,p:1,l:'1対1'},{id:'1v1v1',t:3,p:1,l:'1対1対1'},{id:'2v2',t:2,p:2,l:'2対2'},{id:'2v2v2',t:3,p:2,l:'2対2対2'}];
-const DEF=[['ねこ','たま'],['いぬ','ぽち'],['うさぎ','みみ']], TEAM=['チーム オレンジ','チーム ブルー','チーム グリーン'];
+const DEF=[['ねこ','たま','みけ','くろ'],['いぬ','ぽち','しろ','はち'],['うさぎ','みみ','ぴょん','もも']], TEAM=['チーム オレンジ','チーム ブルー','チーム グリーン'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={first:'coin',mode:'1v1',names:DEF.map(a=>a.slice()),tnames:TEAM.slice(),g:null};
+let S={pc:[2,2,2],first:'coin',mode:'1v1',names:DEF.map(a=>a.slice()),tnames:TEAM.slice(),g:null};
 const mode=()=>MODES.find(m=>m.id===S.mode);
-const save=()=>{try{localStorage.setItem('molkky_names',JSON.stringify({names:S.names,tnames:S.tnames,mode:S.mode}))}catch(e){}};
+const PMAX=4;   // 1チーム 4人まで
+const np=(m,t)=>m.p>1?Math.min(PMAX,Math.max(2,(S.pc||[])[t]||2)):1;   // チームの人数
+const mlabel=m=>m.p>1?Array.from({length:m.t},(_,t)=>np(m,t)).join('対'):m.l;
+const save=()=>{try{localStorage.setItem('molkky_names',JSON.stringify({names:S.names,tnames:S.tnames,mode:S.mode,pc:S.pc}))}catch(e){}};
 const hist=()=>{try{return JSON.parse(localStorage.getItem('molkky_hist')||'[]')}catch(e){return[]}};
 const HMAX=10;
 // 試合中はいつも保存（画面が消えても続きから）
@@ -186,17 +192,19 @@ function autoSave(){const g=S.g;if(!g||g.viewOnly||!g.teams.some(t=>t.throws.len
   const i=h.findIndex(x=>x.id===g.id);if(i>=0)h.splice(i,1);h.unshift(copy);try{localStorage.setItem('molkky_hist',JSON.stringify(h.slice(0,HMAX)));g.saved=true}catch(e){}}
 
 function renderSetup(){
-  $('modes').innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${m.id===S.mode?'on':''}">${m.l}<small>${m.t}チーム・${m.p}人ずつ</small></button>`).join('');
+  $('modes').innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${m.id===S.mode?'on':''}">${m.l}<small>${m.t}チーム・${m.p>1?'2〜4人':'1人ずつ'}</small></button>`).join('');
   const m=mode();
-  $('tset').innerHTML=Array.from({length:m.t},(_,t)=>`<div class="tset" style="--tc:${COL[t]}"><b>${m.p>1?`<input id="tn${t}" value="${esc(S.tnames[t])}" aria-label="チーム名">`:`プレイヤー${t+1}`}</b>${Array.from({length:m.p},(_,p)=>`<input id="pn${t}_${p}" value="${esc(S.names[t][p])}" aria-label="名前">`).join('')}</div>`).join('');
+  $('tset').innerHTML=Array.from({length:m.t},(_,t)=>`<div class="tset" style="--tc:${COL[t]}"><b>${m.p>1?`<input id="tn${t}" value="${esc(S.tnames[t])}" aria-label="チーム名">`:`プレイヤー${t+1}`}</b>${Array.from({length:np(m,t)},(_,p)=>`<input id="pn${t}_${p}" value="${esc(S.names[t][p]||DEF[t][p])}" aria-label="名前">`).join('')}${m.p>1?`<div class="pcnt"><button data-sub="${t}" ${np(m,t)<=2?'disabled':''} aria-label="1人へらす">－</button><span>${np(m,t)}人</span><button data-add="${t}" ${np(m,t)>=PMAX?'disabled':''} aria-label="1人ふやす">＋</button></div>`:''}</div>`).join('');
   if(S.first!=='coin'&&(+S.first>=m.t))S.first='coin';
   $('firstSel').innerHTML=Array.from({length:m.t},(_,t)=>`<button class="tb ${String(S.first)===String(t)?'on':''}" style="--tc:${COL[t]}" data-f="${t}">${esc(m.p>1?S.tnames[t]:S.names[t][0])}</button>`).join('')+`<button class="${S.first==='coin'?'on':''}" data-f="coin">🎰 スロットで決める</button>`;
   const h=hist();
   $('hist').innerHTML=h.length?h.map((g,i)=>`<div class="row"><span>${esc(g.date)}　${esc(g.winner?g.winner+' の勝ち':'とちゅうで やめた')}　${esc(g.mode)}</span><button data-h="${i}">見る</button><button data-d="${i}">けす</button></div>`).join(''):'<p class="note">まだありません。</p>';
 }
 $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;readNames();S.mode=b.dataset.m;save();renderSetup()};
-function readNames(){const m=mode();for(let t=0;t<m.t;t++){const tn=$('tn'+t);if(tn)S.tnames[t]=tn.value.trim()||TEAM[t];for(let p=0;p<m.p;p++){const el=$(`pn${t}_${p}`);if(el)S.names[t][p]=el.value.trim()||DEF[t][p]}}}
+function readNames(){const m=mode();for(let t=0;t<m.t;t++){const tn=$('tn'+t);if(tn)S.tnames[t]=tn.value.trim()||TEAM[t];for(let p=0;p<np(m,t);p++){const el=$(`pn${t}_${p}`);if(el)S.names[t][p]=el.value.trim()||DEF[t][p]}}}
 $('firstSel').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;readNames();S.first=b.dataset.f;renderSetup()};
+$('tset').onclick=e=>{const a=e.target.closest('[data-add]'),d=e.target.closest('[data-sub]');if(!a&&!d)return;readNames();const m=mode();S.pc=S.pc||[2,2,2];
+  const t=+(a||d).dataset[a?'add':'sub'];S.pc[t]=Math.min(PMAX,Math.max(2,np(m,t)+(a?1:-1)));save();renderSetup()};
 $('tset').oninput=()=>{readNames();const m=mode();$('firstSel').querySelectorAll('.tb').forEach((b,t)=>b.textContent=m.p>1?S.tnames[t]:S.names[t][0])};
 $('hist').onclick=e=>{const v=e.target.closest('[data-h]'),d=e.target.closest('[data-d]');const h=hist();
   if(v){S.g=h[+v.dataset.h];S.g.viewOnly=true;openList()}
@@ -204,8 +212,8 @@ $('hist').onclick=e=>{const v=e.target.closest('[data-h]'),d=e.target.closest('[
 
 function newGame(){
   readNames();save();const m=mode();
-  S.g={mode:m.l,date:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
-    id:Date.now(),teams:Array.from({length:m.t},(_,t)=>({name:m.p>1?S.tnames[t]:S.names[t][0],players:S.names[t].slice(0,m.p),throws:[]})),turn:0,winner:null,saved:false};
+  S.g={mode:mlabel(m),date:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+    id:Date.now(),teams:Array.from({length:m.t},(_,t)=>({name:m.p>1?S.tnames[t]:S.names[t][0],players:Array.from({length:np(m,t)},(_,p)=>S.names[t][p]||DEF[t][p]),throws:[]})),turn:0,winner:null,saved:false};
   const n=m.t;
   if(S.first==='coin'){slotOrder(order=>{S.g.order=order;S.g.turn=order[0];show('game');draw()})}
   else{const f=+S.first;S.g.order=Array.from({length:n},(_,k)=>(f+k)%n);S.g.turn=f;show('game');draw()}
@@ -338,7 +346,7 @@ function show(id){$('setup').classList.toggle('hide',id!=='setup');$('game').cla
 
 // ---- boot / keep state across reloads ----
 function start(d){
-  try{const n=JSON.parse(localStorage.getItem('molkky_names')||'null');if(n){S.names=n.names||S.names;S.tnames=n.tnames||S.tnames;S.mode=n.mode||S.mode}}catch(e){}
+  try{const n=JSON.parse(localStorage.getItem('molkky_names')||'null');if(n){S.names=n.names||S.names;S.tnames=n.tnames||S.tnames;S.mode=n.mode||S.mode;S.pc=n.pc||S.pc;S.names=S.names.map((a,t)=>DEF[t].map((d,p)=>a[p]||d))}}catch(e){}
   if(d&&d.S){S=d.S}
   else{try{const c=JSON.parse(localStorage.getItem('molkky_cur')||'null');if(c&&!c.winner)S.g=c}catch(e){}}
   if(S.g&&!S.g.viewOnly&&!S.g.winner)show('game'),draw();else show('setup');
