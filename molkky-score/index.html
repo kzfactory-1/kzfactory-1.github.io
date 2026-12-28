@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>モルックスコア</title>
+<meta name="claude:search" content="本物のモルックの点数を記録するスコアボードの試作。1対1、1対1対1、2対2、2対2対2で、横画面にチームごとの大きな点数を並べ、点数かミスを入力する。試合後はボウリングのスコア表のような一覧に切り替えられ、記録の保存と画像にすることができる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff3dc,#2a1c12);--card:light-dark(#fffaf0,#3a281b);--ink:light-dark(#5a3418,#ffe9cc);--soft:light-dark(#a07a58,#c9a582);--a:#f3a23c;--b:#7fa6e0;--c:#7fc77a;--red:#ef5b4c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;border-radius:18px;cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
+.sub{color:var(--soft);margin:0 0 14px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.modes button{background:var(--card);padding:12px 6px;font-weight:800;font-size:18px;box-shadow:0 3px 0 #0002}
+.modes button.on{background:var(--a);color:#fff}
+.modes small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.tset{background:var(--card);border-radius:22px;padding:12px;border-top:10px solid var(--tc)}
+.tset b{display:block;margin-bottom:6px}
+.tset input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid #0001;background:var(--bg);color:var(--ink);margin-bottom:6px}
+.first{background:var(--card);border-radius:22px;padding:12px;margin-bottom:14px}
+.first b{display:block;margin-bottom:8px;font-size:18px}
+#firstSel{display:flex;gap:8px;flex-wrap:wrap}
+#firstSel button{flex:1 1 140px;background:var(--bg);font-weight:800;padding:8px 12px;box-shadow:0 3px 0 #0002;border:3px solid transparent}
+#firstSel button.on{border-color:var(--ink)}
+#firstSel .tb{background:var(--tc);color:#fff}
+.go{width:100%;background:var(--red);color:#fff;font-weight:800;font-size:22px;padding:14px;box-shadow:0 4px 0 #0003}
+.app{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--a);color:#fff;border-radius:22px;padding:12px 14px;margin-top:14px;box-shadow:0 4px 0 #0002}
+.app>div:first-child{flex:1 1 220px}.app b{display:block;font-size:20px}.app span{font-size:14px}
+.appbtns{display:flex;gap:8px;flex-wrap:wrap}
+.appbtns a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;background:#fff;color:#3a2210;font-weight:800;text-decoration:none;box-shadow:0 3px 0 #0003}
+.hist h2{font-size:20px;margin:22px 0 8px}
+.hist .row{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:14px;padding:6px 6px 6px 14px;margin-bottom:6px}
+.hist .row span{flex:1;font-size:14px}
+.hist .row button{background:var(--bg);padding:0 14px;font-size:14px}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+</style>
+<section id="setup">
+  <h1>モルックスコア</h1>
+  <p class="sub">本物のモルックの点数をつけよう。ぴったり50点で勝ち、こえたら25点、3回つづけてミスで失格。</p>
+  <div class="modes" id="modes"></div>
+  <div class="teams" id="tset"></div>
+  <div class="first"><b>先攻は？</b><div id="firstSel"></div></div>
+  <button class="go" id="start">しあい スタート！</button>
+  <div class="app"><div><b>モルネコで あそぶ</b><span>ねこと モルックで たいせん！ アプリは むりょう</span></div><div class="appbtns"></div></div>
+  <div class="hist"><h2>ほぞんした しあい</h2><div id="hist"></div></div>
+  <p class="note">試作です。記録はこの端末のブラウザにだけ保存されます。</p>
+</section>
+
+<style>
+#game{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;padding:8px;gap:8px}
+.bar{display:flex;gap:8px;align-items:center}
+.bar .t{flex:1;font-weight:800;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{background:var(--card);padding:0 14px;font-weight:800;font-size:15px;box-shadow:0 3px 0 #0002}
+.board{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;min-height:0}
+.panel{position:relative;padding-top:44px!important;border-radius:28px;background:var(--tc);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:4px;box-shadow:0 5px 0 #0002;transition:transform .2s}
+.panel::before,.panel::after{content:"";position:absolute;top:-14px;width:44px;height:40px;background:var(--tc);clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:8px}
+.panel::before{left:26px}.panel::after{right:26px}
+.panel.turn{transform:scale(1.015);outline:6px solid #fff;outline-offset:-10px}
+.badge{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font-weight:800;border-radius:99px;padding:4px 16px;font-size:clamp(14px,2.4vw,19px);white-space:nowrap;box-shadow:0 3px 0 #0003;animation:bob 1.2s ease-in-out infinite;z-index:2}
+@keyframes bob{50%{transform:translateX(-50%) translateY(-4px)}}
+.wait{font-weight:800;font-size:clamp(14px,2.4vw,18px);background:#0002;border-radius:14px;padding:8px 18px;margin-top:6px}
+.panel.out{filter:grayscale(.9)}
+.who{font-weight:800;font-size:clamp(16px,3.2vw,26px);text-align:center}
+.who .now{display:table;margin:4px auto 0;background:#fff;color:#3a2210;border-radius:99px;padding:2px 14px;font-size:.72em;white-space:nowrap}
+.pts{font-weight:800;font-size:clamp(56px,16vh,180px);line-height:1;text-shadow:0 4px 0 #0002}
+.left{font-weight:800;font-size:clamp(15px,2.6vw,22px)}
+.miss{display:flex;gap:8px;align-items:center}.miss i{width:22px;height:22px;border-radius:50%;background:#0002;border:3px solid #fff;display:block}.miss i.on{background:#e8261b;border-color:#fff}
+.warn{font-weight:800;font-size:clamp(13px,2vw,16px);background:#e8261b;color:#fff;border-radius:99px;padding:2px 12px;white-space:nowrap;animation:bob2 .8s ease-in-out infinite}@keyframes bob2{50%{opacity:.7}}
+.acts{display:flex;gap:6px;width:100%;max-width:420px;margin-top:4px}
+.acts button{white-space:nowrap;overflow:hidden;font-weight:800;font-size:clamp(15px,2.3vw,22px);padding:6px 8px;box-shadow:0 5px 0 #0004;min-height:56px}
+.inp{flex:2;background:#fff;color:#3a2210;border:4px solid #3a2210}.mis{flex:1;background:#3a2210;color:#fff}
+.flag{position:absolute;inset:auto 10px 10px;text-align:center;font-weight:800;background:#fff;color:#3a2210;border-radius:14px;padding:4px}
+/* 縦画面：左に点数、右に小さめのボタン */
+@media (orientation:portrait){
+.board{grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:minmax(0,1fr);gap:14px;padding-top:8px}
+.panel{container-type:size;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 41%;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"who who badge" "pts pts acts" "left miss acts";justify-content:space-between;align-items:center;gap:0 10px;padding:16px 20px!important}
+.panel::before,.panel::after{top:-10px;height:24px;z-index:0}.panel>*{position:relative;z-index:1}
+.panel.turn{transform:none;outline-width:5px;outline-offset:-9px}
+.who{grid-area:who;font-size:18px;line-height:1.25}
+.who .now{margin-top:2px;font-size:13px}
+.pts{grid-area:pts;justify-self:center;font-size:min(56cqh,38cqw,190px);line-height:.95}
+.left{grid-area:left;font-size:17px;white-space:nowrap;justify-self:center}
+.miss{grid-area:miss;justify-self:center;gap:6px}.miss i{width:18px;height:18px}
+.badge{grid-area:badge;position:relative;top:auto;left:auto;transform:none;justify-self:center;font-size:14px;padding:3px 12px;animation-name:bobp}
+.acts{grid-area:acts;align-self:center;flex-direction:column;gap:10px;margin:0;height:100%;max-height:170px;padding:6px 0 4px}
+.acts button{flex:1 1 0;min-height:44px;font-size:17px;padding:0 4px;border-radius:16px;box-shadow:0 4px 0 #0004}
+.acts .inp{flex-grow:1.3;border-width:3px}
+.warn{grid-column:1/3;justify-self:center;font-size:12px;margin-top:2px}
+.wait,.flag{grid-area:acts;position:relative;inset:auto;align-self:center;justify-self:center;margin:0;padding:8px 18px}
+@container (max-height:150px){.badge{display:none}.acts{grid-row:1/-1}}
+}
+@keyframes bobp{50%{transform:translateY(-3px)}}
+</style>
+<section id="game" class="hide">
+  <div class="bar"><div class="t" id="gtitle"></div><button id="undo">↶ もどす</button><button id="toList">スコア表</button><button id="quit">おわる</button></div>
+  <div class="board" id="board"></div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:12px;z-index:9}
+.sheet{background:var(--card);border-radius:26px;padding:16px;width:min(720px,100%);max-height:100%;overflow:auto}
+.sheet h3{margin:0 0 10px;font-size:22px}
+.pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pad button{background:var(--bg);font-weight:800;font-size:28px;aspect-ratio:1.2;box-shadow:0 3px 0 #0002}
+.pad .m{grid-column:span 6;aspect-ratio:auto;background:var(--red);color:#fff;font-size:22px;padding:10px}
+.hint{font-size:14px;color:var(--soft);margin:8px 0 0}
+.close{float:right;background:var(--bg);padding:0 14px}
+.scroll{overflow-x:auto}
+table.sc{border-collapse:separate;border-spacing:3px;font-weight:800;width:max-content;min-width:100%}
+.sc th,.sc td{background:var(--bg);border-radius:8px;padding:6px 8px;text-align:center;font-size:15px;min-width:42px}
+.sc .name{text-align:left;color:#fff;position:sticky;left:0;min-width:110px}
+.sc small{display:block;font-size:11px;color:var(--soft);font-weight:500}
+.sc .tot{font-size:22px}
+.sc .x{color:var(--red)}.sc .bust{color:#7a5cff}
+.win{font-size:28px;margin:4px 0 12px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row2 button{flex:1;background:var(--bg);font-weight:800;padding:8px 14px;box-shadow:0 3px 0 #0002}
+.row2 .p{background:var(--a);color:#fff}.row2 button:disabled{opacity:.8;cursor:default}
+#shot{width:100%;border-radius:12px;display:block;margin-top:8px}
+</style>
+<style>
+.coinbox{text-align:center}
+#reels{display:flex;gap:10px;justify-content:center;margin:6px 0 12px}
+.reel{flex:1;max-width:200px}.reel small{display:block;font-weight:800;font-size:16px;margin-bottom:4px}
+.reel .rbox{--cc:#f3a23c;height:min(110px,22vh);border-radius:16px;border:6px solid #3a2210;background:var(--cc);color:#fff;font-weight:800;font-size:clamp(16px,3.4vw,24px);display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden;box-shadow:inset 0 10px 12px #0003,inset 0 -10px 12px #0003}
+.reel .rbox span{display:block}
+.reel .roll span{animation:roll .09s linear}
+@keyframes roll{from{transform:translateY(-70%)}to{transform:translateY(0)}}
+.reel .stop{animation:hit .35s ease-out;border-color:#ffd23f}
+@keyframes hit{40%{transform:scale(1.1)}}
+#coinRes{font-size:clamp(20px,5vh,30px);font-weight:800;min-height:40px;margin:0}
+#coinGo{background:var(--red);color:#fff;font-weight:800;font-size:22px;padding:10px 40px;margin-top:10px;box-shadow:0 4px 0 #0003}
+</style>
+<div class="ov hide" id="ovCoin"><div class="sheet coinbox"><h3>🎰 なげる じゅんばん スロット！</h3><div id="reels"></div><p id="coinRes"></p><button id="coinGo" class="hide">スタート！</button></div></div>
+<div class="ov hide" id="ovQuit"><div class="sheet" style="text-align:center;max-width:460px"><h3>しあいを やめますか？</h3><p class="hint" style="margin:0 0 12px">やめても、ここまでの記録は「ほぞんした しあい」に のこります。</p>
+  <div class="row2" style="flex-direction:column"><button id="qGo" class="p">つづける</button><button id="qList">スコア表を見る</button><button id="qStop">やめて はじめに もどる</button></div></div></div>
+<style>
+#ovWin{background:#0008;flex-direction:column;cursor:pointer}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.wbox{position:relative;text-align:center;color:#fff;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.wbox .cup{font-size:clamp(60px,16vh,120px);line-height:1}
+.wbox .nm{display:inline-block;background:var(--wc);border:6px solid #fff;border-radius:26px;padding:6px 26px;font-weight:800;font-size:clamp(30px,8vh,64px);margin:8px 0;box-shadow:0 6px 0 #0004}
+.wbox .k{font-weight:800;font-size:clamp(34px,9vh,72px);text-shadow:0 4px 0 #0005;letter-spacing:.02em}
+.wbox p{margin:10px 0 0;font-size:16px;opacity:.9}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+</style>
+<div class="ov hide" id="ovWin"><canvas id="fx"></canvas><div class="wbox"><div class="cup">🏆</div><div class="nm" id="wName"></div><div class="k">の かち！</div><p>タップで スコア表へ</p></div></div>
+<div class="ov hide" id="ovPad"><div class="sheet"><button class="close" data-close>とじる</button><h3 id="padT"></h3><div class="pad" id="pad"></div><p class="hint">1本だけ倒れたら → ピンの数字。2本以上 → 倒れた本数。</p></div></div>
+<div class="ov hide" id="ovList"><div class="sheet"><button class="close" data-close>とじる</button><h3 id="listT">スコア表</h3><div class="win" id="winT"></div><div class="scroll" id="list"></div>
+  <div class="row2"><button id="save" class="p" disabled>じどうで ほぞん</button><button id="img">画像にする</button><button id="again">もういちど</button><button id="home">はじめに もどる</button></div>
+  <div class="app"><div><b>モルネコで あそぶ</b><span>つぎは ねこと たいせん！</span></div><div class="appbtns"></div></div>
+  <div id="shotBox" class="hide"><p class="hint">画像を長押し（パソコンは右クリック）で保存できます。</p><img id="shot" alt="スコア表の画像"></div>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const COL=['var(--a)','var(--b)','var(--c)'], HEX=['#f3a23c','#7fa6e0','#7fc77a'];
+const MODES=[{id:'1v1',t:2,p:1,l:'1対1'},{id:'1v1v1',t:3,p:1,l:'1対1対1'},{id:'2v2',t:2,p:2,l:'2対2'},{id:'2v2v2',t:3,p:2,l:'2対2対2'}];
+const DEF=[['ねこ','たま'],['いぬ','ぽち'],['うさぎ','みみ']], TEAM=['チーム オレンジ','チーム ブルー','チーム グリーン'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={first:'coin',mode:'1v1',names:DEF.map(a=>a.slice()),tnames:TEAM.slice(),g:null};
+const mode=()=>MODES.find(m=>m.id===S.mode);
+const save=()=>{try{localStorage.setItem('molkky_names',JSON.stringify({names:S.names,tnames:S.tnames,mode:S.mode}))}catch(e){}};
+const hist=()=>{try{return JSON.parse(localStorage.getItem('molkky_hist')||'[]')}catch(e){return[]}};
+const HMAX=10;
+// 試合中はいつも保存（画面が消えても続きから）
+const keepCur=()=>{try{const g=S.g;if(g&&!g.viewOnly&&!g.winner)localStorage.setItem('molkky_cur',JSON.stringify(g));else localStorage.removeItem('molkky_cur')}catch(e){}};
+// 終わった試合は自動で記録（最新10試合）
+function autoSave(){const g=S.g;if(!g||g.viewOnly||!g.teams.some(t=>t.throws.length))return;const h=hist();const copy=JSON.parse(JSON.stringify(g));delete copy.viewOnly;
+  const i=h.findIndex(x=>x.id===g.id);if(i>=0)h.splice(i,1);h.unshift(copy);try{localStorage.setItem('molkky_hist',JSON.stringify(h.slice(0,HMAX)));g.saved=true}catch(e){}}
+
+function renderSetup(){
+  $('modes').innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${m.id===S.mode?'on':''}">${m.l}<small>${m.t}チーム・${m.p}人ずつ</small></button>`).join('');
+  const m=mode();
+  $('tset').innerHTML=Array.from({length:m.t},(_,t)=>`<div class="tset" style="--tc:${COL[t]}"><b>${m.p>1?`<input id="tn${t}" value="${esc(S.tnames[t])}" aria-label="チーム名">`:`プレイヤー${t+1}`}</b>${Array.from({length:m.p},(_,p)=>`<input id="pn${t}_${p}" value="${esc(S.names[t][p])}" aria-label="名前">`).join('')}</div>`).join('');
+  if(S.first!=='coin'&&(+S.first>=m.t))S.first='coin';
+  $('firstSel').innerHTML=Array.from({length:m.t},(_,t)=>`<button class="tb ${String(S.first)===String(t)?'on':''}" style="--tc:${COL[t]}" data-f="${t}">${esc(m.p>1?S.tnames[t]:S.names[t][0])}</button>`).join('')+`<button class="${S.first==='coin'?'on':''}" data-f="coin">🎰 スロットで決める</button>`;
+  const h=hist();
+  $('hist').innerHTML=h.length?h.map((g,i)=>`<div class="row"><span>${esc(g.date)}　${esc(g.winner?g.winner+' の勝ち':'とちゅうで やめた')}　${esc(g.mode)}</span><button data-h="${i}">見る</button><button data-d="${i}">けす</button></div>`).join(''):'<p class="note">まだありません。</p>';
+}
+$('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;readNames();S.mode=b.dataset.m;save();renderSetup()};
+function readNames(){const m=mode();for(let t=0;t<m.t;t++){const tn=$('tn'+t);if(tn)S.tnames[t]=tn.value.trim()||TEAM[t];for(let p=0;p<m.p;p++){const el=$(`pn${t}_${p}`);if(el)S.names[t][p]=el.value.trim()||DEF[t][p]}}}
+$('firstSel').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;readNames();S.first=b.dataset.f;renderSetup()};
+$('tset').oninput=()=>{readNames();const m=mode();$('firstSel').querySelectorAll('.tb').forEach((b,t)=>b.textContent=m.p>1?S.tnames[t]:S.names[t][0])};
+$('hist').onclick=e=>{const v=e.target.closest('[data-h]'),d=e.target.closest('[data-d]');const h=hist();
+  if(v){S.g=h[+v.dataset.h];S.g.viewOnly=true;openList()}
+  if(d){h.splice(+d.dataset.d,1);try{localStorage.setItem('molkky_hist',JSON.stringify(h))}catch(e){}renderSetup()}};
+
+function newGame(){
+  readNames();save();const m=mode();
+  S.g={mode:m.l,date:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+    id:Date.now(),teams:Array.from({length:m.t},(_,t)=>({name:m.p>1?S.tnames[t]:S.names[t][0],players:S.names[t].slice(0,m.p),throws:[]})),turn:0,winner:null,saved:false};
+  const n=m.t;
+  if(S.first==='coin'){slotOrder(order=>{S.g.order=order;S.g.turn=order[0];show('game');draw()})}
+  else{const f=+S.first;S.g.order=Array.from({length:n},(_,k)=>(f+k)%n);S.g.turn=f;show('game');draw()}
+}
+$('start').onclick=newGame;
+
+// ---- slot: 投げる順番を左のリールから決める ----
+function slotOrder(done){
+  const g=S.g,n=g.teams.length,order=[...Array(n).keys()];
+  for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  const ov=$('ovCoin'),go=$('coinGo');$('coinRes').textContent='';go.classList.add('hide');
+  $('reels').innerHTML=order.map((_,k)=>`<div class="reel"><small>${k+1}ばん</small><div class="rbox" id="rl${k}"><span></span></div></div>`).join('');
+  ov.classList.remove('hide');
+  const stopped=[];let tick=0;
+  const spin=setInterval(()=>{tick++;const left=order.filter((_,j)=>!stopped[j]);for(let k=0;k<n;k++){if(stopped[k])continue;const t=left[(tick+k)%left.length],el=$('rl'+k);el.style.setProperty('--cc',HEX[t]);el.firstChild.textContent=g.teams[t].name;el.classList.remove('roll');void el.offsetWidth;el.classList.add('roll')}},90);
+  order.forEach((t,k)=>setTimeout(()=>{stopped[k]=1;const el=$('rl'+k);el.style.setProperty('--cc',HEX[t]);el.firstChild.textContent=g.teams[t].name;el.classList.remove('roll');el.classList.add('stop');
+    if(k===n-1){clearInterval(spin);$('coinRes').textContent=`先攻は ${g.teams[order[0]].name}！`;go.classList.remove('hide');go.onclick=()=>{ov.classList.add('hide');done(order)}}},1300+k*900));
+}
+// ---- scoring ----
+const stat=tm=>{let s=0,run=0,out=false;for(const th of tm.throws){if(th.p===0){run++;if(run>=3)out=true}else{run=0;s+=th.p;if(s>50){s=25;th.bust=true}else th.bust=false}th.after=s}return{s,run,out}};
+function nextTurn(){const g=S.g,o=g.order||g.teams.map((_,i)=>i),n=o.length,p=o.indexOf(g.turn);for(let k=1;k<=n;k++){const i=o[(p+k)%n];if(!stat(g.teams[i]).out){g.turn=i;return}}}
+function record(p){
+  const g=S.g;if(g.winner)return;(g.log=g.log||[]).push(g.turn);const tm=g.teams[g.turn];
+  const who=tm.players[tm.throws.length%tm.players.length];
+  tm.throws.push({p,who});const st=stat(tm);
+  if(st.s===50)g.winner=tm.name;
+  else{const alive=g.teams.filter(t=>!stat(t).out);if(alive.length===1)g.winner=alive[0].name;else nextTurn()}
+  closeOv();if(g.winner)autoSave();draw();keepCur();if(g.winner)celebrate();
+}
+// keep an explicit log for undo
+$('undo').onclick=()=>{const g=S.g;if(!g.log||!g.log.length)return;const t=g.log.pop();g.teams[t].throws.pop();g.turn=t;g.winner=null;draw();keepCur()};
+
+function draw(){
+  const g=S.g;$('gtitle').textContent=`${g.mode}　ぴったり50点で勝ち`;
+  const ord=g.order||g.teams.map((_,i)=>i);   // 投げる順番に、左から右（縦なら上から下）へ並べる
+  $('board').innerHTML=ord.map(i=>[g.teams[i],i]).map(([tm,i])=>{const st=stat(tm),who=tm.players[tm.throws.length%tm.players.length],me=i===g.turn&&!g.winner;
+    return `<div class="panel ${me?'turn':''} ${st.out?'out':''}" style="--tc:${COL[i]}">
+      <div class="who">${esc(tm.name)}${tm.players.length>1&&!st.out?`<span class="now">つぎ：${esc(who)}</span>`:''}</div>
+      <div class="pts">${st.s}</div><div class="left">あと ${50-st.s}</div>
+      <div class="miss" title="つづけてミス">${[0,1,2].map(k=>`<i class="${k<st.run?'on':''}"></i>`).join('')}</div>${st.run===2&&!st.out?'<div class="warn">あと1回で しっかく！</div>':''}
+      ${me?'<div class="badge">▼ なげる ばん！</div>':''}
+      ${st.out?'<div class="flag">しっかく</div>':me?`<div class="acts"><button class="inp" data-in="${i}">点数を いれる</button><button class="mis" data-mis="${i}">ミス</button></div>`:'<div class="wait">まってね</div>'}
+    </div>`}).join('');
+}
+$('board').onclick=e=>{const a=e.target.closest('[data-in]'),b=e.target.closest('[data-mis]');if(a)openPad();if(b)record(0)};
+function openPad(){const g=S.g,tm=g.teams[g.turn],who=tm.players[tm.throws.length%tm.players.length];
+  $('padT').textContent=`${tm.players.length>1?tm.name+'・'+who:tm.name} の点数`;
+  $('pad').innerHTML=Array.from({length:12},(_,k)=>`<button data-p="${k+1}">${k+1}</button>`).join('')+'<button class="m" data-p="0">ミス（0点）</button>';
+  $('ovPad').classList.remove('hide')}
+$('pad').onclick=e=>{const b=e.target.closest('[data-p]');if(b)record(+b.dataset.p)};
+document.addEventListener('click',e=>{if(e.target.closest('#ovWin')){endWin();return}if(e.target.matches('[data-close]')||(e.target.classList.contains('ov')&&e.target.id!=='ovCoin'))closeOv()});
+const closeOv=()=>document.querySelectorAll('.ov').forEach(o=>o.classList.add('hide'));
+
+// ---- 勝ったときの お祝い（紙吹雪とキラキラ）----
+let fxRaf=0,winTimer=0;
+function celebrate(){
+  const g=S.g,i=g.teams.findIndex(t=>t.name===g.winner);
+  $('wName').textContent=g.winner;$('ovWin').style.setProperty('--wc',HEX[i]||HEX[0]);$('ovWin').classList.remove('hide');
+  const cv=$('fx'),x=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
+  const W=cv.width=innerWidth*dpr,H=cv.height=innerHeight*dpr;
+  const cols=['#ef5b4c','#ffd23f','#7fc77a','#7fa6e0','#f3a23c','#ff8fc8','#fff'];
+  const P=Array.from({length:170},()=>({x:Math.random()*W,y:-Math.random()*H*.8,vx:(Math.random()-.5)*2*dpr,vy:(2+Math.random()*3)*dpr,r:Math.random()*6,vr:(Math.random()-.5)*.3,w:(6+Math.random()*8)*dpr,h:(4+Math.random()*6)*dpr,c:cols[Math.floor(Math.random()*cols.length)]}));
+  const St=Array.from({length:40},()=>({x:Math.random()*W,y:Math.random()*H,s:(6+Math.random()*12)*dpr,t:Math.random()*6}));
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;let f=0;
+  cancelAnimationFrame(fxRaf);
+  const tick=()=>{x.clearRect(0,0,W,H);f++;
+    for(const p of P){p.x+=p.vx+Math.sin((f+p.y)/30)*.8*dpr;p.y+=p.vy;p.r+=p.vr;if(p.y>H+20&&f<150){p.y=-20;p.x=Math.random()*W}
+      x.save();x.translate(p.x,p.y);x.rotate(p.r);x.scale(1,Math.abs(Math.cos(f/12+p.r)));x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()}
+    for(const s of St){const a=Math.max(0,Math.sin(f/9+s.t));x.globalAlpha=a;x.fillStyle='#fff';x.beginPath();
+      for(let k=0;k<8;k++){const r=k%2?s.s*.22:s.s,an=k*Math.PI/4;x.lineTo(s.x+Math.cos(an)*r*a,s.y+Math.sin(an)*r*a)}x.fill();x.globalAlpha=1}
+    if(!still&&f<420)fxRaf=requestAnimationFrame(tick)};
+  tick();
+  clearTimeout(winTimer);winTimer=setTimeout(endWin,4200);
+}
+function endWin(){clearTimeout(winTimer);cancelAnimationFrame(fxRaf);if($('ovWin').classList.contains('hide'))return;$('ovWin').classList.add('hide');openList()}
+
+// ---- モルネコアプリへ ----
+const STORE={ios:'https://apps.apple.com/jp/app/id6840570141',and:'https://play.google.com/store/apps/details?id=com.kazuki.timbercat'};
+{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),and=/Android/.test(ua);
+ const L=[!and&&['App Store',STORE.ios],!ios&&['Google Play',STORE.and]].filter(Boolean);
+ document.querySelectorAll('.appbtns').forEach(el=>el.innerHTML=L.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(''))}
+
+// ---- score list ----
+function openList(){
+  const g=S.g;stat0();const n=Math.max(1,...g.teams.map(t=>t.throws.length));
+  $('winT').textContent=g.winner?`🏆 ${g.winner} の勝ち！`:'';
+  $('list').innerHTML=`<table class="sc"><thead><tr><th class="name" style="background:var(--soft)">ターン</th>${Array.from({length:n},(_,k)=>`<th>${k+1}</th>`).join('')}<th>合計</th></tr></thead><tbody>${
+    (g.order||g.teams.map((_,i)=>i)).map(i=>[g.teams[i],i]).map(([tm,i])=>`<tr><td class="name" style="background:${COL[i]}">${esc(tm.name)}</td>${Array.from({length:n},(_,k)=>{const th=tm.throws[k];if(!th)return'<td></td>';
+      const v=th.p===0?'<span class="x">×</span>':th.bust?`<span class="bust">${th.p}</span>`:th.p;
+      return `<td>${v}<small>${th.bust?'→25':th.after}${tm.players.length>1?'・'+esc(th.who):''}</small></td>`}).join('')}<td class="tot">${stat(tm).s}</td></tr>`).join('')}</tbody></table>`;
+  $('save').classList.toggle('hide',!!g.viewOnly);$('again').classList.toggle('hide',!!g.viewOnly);
+  $('save').textContent=g.saved?'✓ ほぞんずみ（じどう）':g.winner?'ほぞん中…':'しあいが おわると じどうで ほぞん';$('shotBox').classList.add('hide');
+  $('ovList').classList.remove('hide');
+}
+function stat0(){S.g.teams.forEach(stat)}
+$('toList').onclick=openList;
+$('again').onclick=()=>{closeOv();newGame()};
+$('home').onclick=()=>{closeOv();if(S.g&&!S.g.winner&&!S.g.viewOnly){$('ovQuit').classList.remove('hide');return}S.g=null;keepCur();show('setup')};
+$('quit').onclick=()=>{if(S.g.winner){openList();return}$('ovQuit').classList.remove('hide')};
+$('qList').onclick=()=>{closeOv();openList()};
+$('qStop').onclick=()=>{autoSave();S.g.winner=null;const g=S.g;S.g=null;try{localStorage.removeItem('molkky_cur')}catch(e){}closeOv();show('setup')};
+$('qGo').onclick=closeOv;
+
+// ---- image ----
+$('img').onclick=()=>{
+  const g=S.g,n=Math.max(1,...g.teams.map(t=>t.throws.length)),cw=64,nw=200,rh=78,W=Math.max(720,nw+n*cw+110+40),H=170+g.teams.length*rh+60;
+  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.scale(2,2);
+  const F=w=>`${w} 'M PLUS Rounded 1c',sans-serif`;
+  x.fillStyle='#fff3dc';x.fillRect(0,0,W,H);
+  x.fillStyle='#5a3418';x.font=F('800 34px');x.fillText('モルック スコア表',24,52);
+  x.font=F('500 18px');x.fillStyle='#a07a58';x.fillText(`${g.date}　${g.mode}`,24,82);
+  if(g.winner){x.font=F('800 28px');x.fillStyle='#ef5b4c';x.fillText(`🏆 ${g.winner} の勝ち！`,24,124)}
+  const top=150;x.textAlign='center';
+  for(let k=0;k<n;k++){x.fillStyle='#a07a58';x.font=F('800 16px');x.fillText(k+1,nw+20+k*cw+cw/2,top+4)}
+  x.fillText('合計',nw+20+n*cw+55,top+4);
+  (g.order||g.teams.map((_,i)=>i)).forEach((i,r)=>{const tm=g.teams[i],y=top+16+r*rh;
+    rr(x,16,y,nw,rh-8,14,HEX[i]);x.fillStyle='#fff';x.font=F('800 20px');x.textAlign='left';x.fillText(tm.name,30,y+43,nw-28);x.textAlign='center';
+    for(let k=0;k<n;k++){const th=tm.throws[k];rr(x,nw+20+k*cw+2,y,cw-4,rh-8,10,'#fffaf0');if(!th)continue;
+      x.font=F('800 24px');x.fillStyle=th.p===0?'#ef5b4c':th.bust?'#7a5cff':'#5a3418';x.fillText(th.p===0?'×':th.p,nw+20+k*cw+cw/2,y+34);
+      x.font=F('500 13px');x.fillStyle='#a07a58';x.fillText(th.bust?'→25':th.after,nw+20+k*cw+cw/2,y+56)}
+    rr(x,nw+20+n*cw+4,y,102,rh-8,12,'#fffaf0');x.font=F('800 32px');x.fillStyle='#5a3418';x.fillText(stat(tm).s,nw+20+n*cw+55,y+46)});
+  x.textAlign='right';x.font=F('500 14px');x.fillStyle='#a07a58';x.fillText('モルネコ商店　#モルネコ',W-20,H-20);
+  $('shot').src=c.toDataURL('image/png');$('shotBox').classList.remove('hide');
+};
+function rr(x,a,b,w,h,r,f){x.fillStyle=f;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()}
+
+function show(id){$('setup').classList.toggle('hide',id!=='setup');$('game').classList.toggle('hide',id!=='game');if(id==='setup')renderSetup()}
+
+// ---- boot / keep state across reloads ----
+function start(d){
+  try{const n=JSON.parse(localStorage.getItem('molkky_names')||'null');if(n){S.names=n.names||S.names;S.tnames=n.tnames||S.tnames;S.mode=n.mode||S.mode}}catch(e){}
+  if(d&&d.S){S=d.S}
+  else{try{const c=JSON.parse(localStorage.getItem('molkky_cur')||'null');if(c&&!c.winner)S.g=c}catch(e){}}
+  if(S.g&&!S.g.viewOnly&&!S.g.winner)show('game'),draw();else show('setup');
+}
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
