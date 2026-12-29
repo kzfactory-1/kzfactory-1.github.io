@@ -9,6 +9,18 @@
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff3dc,#2a1c12);--card:light-dark(#fffaf0,#3a281b);--ink:light-dark(#5a3418,#ffe9cc);--soft:light-dark(#a07a58,#c9a582);--a:#f3a23c;--b:#7fa6e0;--c:#7fc77a;--red:#ef5b4c}
+.rb{background:linear-gradient(180deg,#ff6b81 0%,#ff6b81 14%,#ffa94d 18%,#ffa94d 30%,#ffe066 34%,#ffe066 46%,#69db7c 50%,#69db7c 62%,#4dabf7 66%,#4dabf7 78%,#9775fa 82%,#9775fa 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent}
+.pop.rb{background-size:100% 100%;filter:drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff) drop-shadow(0 8px 0 #0003) drop-shadow(0 0 18px #fff8);text-shadow:none;animation:popa 1.9s ease-out forwards}
+.kira{position:fixed;pointer-events:none;z-index:8;font-size:34px;animation:kira 1.4s ease-out forwards}
+@keyframes kira{0%{transform:translate(0,0) scale(.2) rotate(0);opacity:0}25%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.1) rotate(160deg);opacity:0}}
+#mus{padding:0 10px!important}
+.snd{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 4px}
+.snd button{background:var(--card);padding:8px 14px;font-size:15px;border:2px solid var(--soft)}
+.snd button.on{background:var(--a);color:#fff;border-color:var(--a)}
+.pop{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font-weight:900;font-size:min(30vw,190px);pointer-events:none;z-index:8;color:#fff;text-shadow:0 6px 0 #0003,0 0 20px #0002;animation:popa 1.1s ease-out forwards;white-space:nowrap}
+.pop.sm{font-size:min(14vw,90px)}
+@keyframes popa{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}18%{transform:translate(-50%,-50%) scale(1.15);opacity:1}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-80%) scale(1);opacity:0}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -58,7 +70,9 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
   <div class="modes" id="modes"></div>
   <div class="teams" id="tset"></div>
   <div class="first"><b>先攻は？</b><div id="firstSel"></div></div>
+  <div class="snd" id="sndSet"></div>
   <button class="go" id="start">しあい スタート！</button>
+  <audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
   <div class="app"><div><b>モルネコに もどる</b><span>ゲームで ねこと モルックの つづきを しよう</span></div><div class="appbtns"></div></div>
   <div class="hist"><h2>ほぞんした しあい</h2><div id="hist"></div></div>
   <p class="note">試作です。記録はこの端末のブラウザにだけ保存されます。</p>
@@ -110,7 +124,7 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
 @keyframes bobp{50%{transform:translateY(-3px)}}
 </style>
 <section id="game" class="hide">
-  <div class="bar"><div class="t" id="gtitle"></div><button id="undo">↶ もどす</button><button id="toList">スコア表</button><button id="quit">おわる</button></div>
+  <div class="bar"><div class="t" id="gtitle"></div><button id="undo">↶ もどす</button><button id="toList">スコア表</button><button id="mus" aria-label="おんがく">🎵</button><button id="quit">おわる</button></div>
   <div class="board" id="board"></div>
 </section>
 
@@ -218,7 +232,7 @@ function newGame(){
   if(S.first==='coin'){slotOrder(order=>{S.g.order=order;S.g.turn=order[0];show('game');draw()})}
   else{const f=+S.first;S.g.order=Array.from({length:n},(_,k)=>(f+k)%n);S.g.turn=f;show('game');draw()}
 }
-$('start').onclick=newGame;
+$('start').onclick=()=>{ac();musicSync(true);newGame()};
 
 // ---- slot: 投げる順番を左のリールから決める ----
 function slotOrder(done){
@@ -232,16 +246,89 @@ function slotOrder(done){
   order.forEach((t,k)=>setTimeout(()=>{stopped[k]=1;const el=$('rl'+k);el.style.setProperty('--cc',HEX[t]);el.firstChild.textContent=g.teams[t].name;el.classList.remove('roll');el.classList.add('stop');
     if(k===n-1){clearInterval(spin);$('coinRes').textContent=`先攻は ${g.teams[order[0]].name}！`;go.classList.remove('hide');go.onclick=()=>{ov.classList.add('hide');done(order)}}},1300+k*900));
 }
+// ---- おと（おんがく・こうかおん）----
+const SND=(()=>{try{return Object.assign({music:true,sfx:true},JSON.parse(localStorage.getItem('molkky_snd')||'{}'))}catch(e){return{music:true,sfx:true}}})();
+const saveSnd=()=>{try{localStorage.setItem('molkky_snd',JSON.stringify(SND))}catch(e){}};
+let AC=null;
+function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function noiseBuf(a){const b=a.createBuffer(1,a.sampleRate*0.5,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+let NB=null;
+// 木の ピンが 当たる「コン」
+function knock(t,f,vol){const a=AC,out=a.destination;
+  const g=a.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);g.connect(out);
+  const o=a.createOscillator();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.88,t+0.15);o.connect(g);o.start(t);o.stop(t+0.22);
+  const g2=a.createGain();g2.gain.setValueAtTime(vol*0.5,t);g2.gain.exponentialRampToValueAtTime(0.0001,t+0.06);g2.connect(out);
+  const o2=a.createOscillator();o2.type='sine';o2.frequency.value=f*2.76;o2.connect(g2);o2.start(t);o2.stop(t+0.08);
+  const n=a.createBufferSource();n.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=1.5;
+  const g3=a.createGain();g3.gain.setValueAtTime(vol*0.7,t);g3.gain.exponentialRampToValueAtTime(0.0001,t+0.035);n.connect(bp);bp.connect(g3);g3.connect(out);n.start(t,Math.random()*0.3,0.05)}
+// ピンが 地面に たおれる「ドサッ」
+function thud(t,vol,f=170){const a=AC;const n=a.createBufferSource();n.buffer=NB;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=f*3;
+  const g=a.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);n.connect(lp);lp.connect(g);g.connect(a.destination);n.start(t,Math.random()*0.2,0.25);
+  const o=a.createOscillator();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.6,t+0.15);const g2=a.createGain();
+  g2.gain.setValueAtTime(vol*0.8,t);g2.gain.exponentialRampToValueAtTime(0.0001,t+0.18);o.connect(g2);g2.connect(a.destination);o.start(t);o.stop(t+0.2)}
+function tone(t,f,d,vol,type='triangle',f2){const a=AC;const o=a.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  const g=a.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+0.02)}
+const sfx={
+  ok(){return SND.sfx&&ac()&&(NB=NB||noiseBuf(AC),true)},
+  pins(n){if(!this.ok())return;let t=AC.currentTime+0.02;knock(t,480,0.5);          // 棒が 当たる
+    t+=0.05;for(let k=0;k<n;k++){t+=0.025+Math.random()*0.07+k*0.004;knock(t,620+Math.random()*520,0.38*(1-k*0.03));   // ピンどうしが カンカン
+      thud(t+0.12+Math.random()*0.12,0.22,150+Math.random()*60)}                                               // たおれて ドサッ
+    for(let k=0;k<Math.min(4,1+n/3);k++)knock(t+0.25+k*0.07+Math.random()*0.05,900+Math.random()*500,0.08)},    // ころころ
+  miss(){if(!this.ok())return;const t=AC.currentTime+0.02;thud(t,0.35,120);tone(t+0.12,330,0.35,0.12,'sine',220)},
+  bust(){if(!this.ok())return;const t=AC.currentTime+0.4;tone(t,700,0.6,0.16,'triangle',230)},
+  out(){if(!this.ok())return;const t=AC.currentTime+0.3;[392,330,262].forEach((f,k)=>tone(t+k*0.18,f,0.3,0.15))},
+  // はくしゅ（パチパチ）
+  clap(dur=1.8,start=0.25){if(!this.ok())return;const a=AC,t0=a.currentTime+start;const n=Math.round(dur*38);
+    for(let k=0;k<n;k++){const t=t0+Math.random()*dur,env=Math.sin(Math.min(1,(t-t0)/dur)*Math.PI)*0.9+0.1;
+      const src=a.createBufferSource();src.buffer=NB;const bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100+Math.random()*1500;bp.Q.value=0.9;
+      const g=a.createGain();const v=0.22*env*(0.6+Math.random()*0.4);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+0.05+Math.random()*0.04);
+      const pan=a.createStereoPanner?a.createStereoPanner():null;src.connect(bp);bp.connect(g);if(pan){pan.pan.value=Math.random()*1.6-0.8;g.connect(pan);pan.connect(a.destination)}else g.connect(a.destination);
+      src.start(t,Math.random()*0.4,0.1)}},
+  // ファンファーレ（ラッパ風：パ・パ・パ・パーン ＋ 和音）
+  brass(t,f,d,vol){const a=AC;const g=a.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.03);g.gain.setValueAtTime(vol,t+d*0.7);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.exponentialRampToValueAtTime(3200,t+0.08);lp.Q.value=2;lp.connect(g);g.connect(a.destination);
+    for(const det of [-6,6]){const o=a.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+d+0.05)}},
+  win(){if(!SND.sfx)return;
+    if(!winClip.bad){duck(4.5);ac();try{winClip.a.currentTime=0;const pr=winClip.a.play();this.clap(3,1.2);if(pr&&pr.catch)pr.catch(()=>{winClip.bad=true;this.synthWin()});}catch(e){winClip.bad=true;this.synthWin()}return}
+    this.synthWin()},
+  synthWin(){if(!this.ok())return;duck(4.5);const t=AC.currentTime+0.35,b=(tt,f,d,v=0.09)=>this.brass(t+tt,f,d,v);
+    b(0,523,0.14);b(0.16,523,0.14);b(0.32,523,0.14);b(0.48,659,0.5);b(0.48,523,0.5,0.06);
+    b(1.02,587,0.3);b(1.34,659,0.3);b(1.66,784,1.1);b(1.66,659,1.1,0.07);b(1.66,523,1.1,0.06);b(1.66,262,1.1,0.06);
+    tone(t+1.66,2093,0.9,0.05,'sine');this.clap(3,1.0)}
+};
+// モルネコの ファンファーレ（win.mp3 を index.html と 同じ ところに おくと そちらを ならす）
+const winClip=(()=>{const a=new Audio('win.mp3');const o={a,bad:false};a.preload='auto';a.addEventListener('error',()=>o.bad=true);return o})();
+// ファンファーレの 間は BGM を 小さく
+let duckT=0;function duck(sec){const m=$('bgm');if(!m)return;m.volume=0.12;clearTimeout(duckT);duckT=setTimeout(()=>{m.volume=0.45},sec*1000)}
+
+const bgm=()=>$('bgm');
+function musicSync(play){const a=bgm();if(!a)return;a.volume=0.45;if(SND.music&&play){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else if(!SND.music)a.pause();
+  const m=$('mus');if(m){m.textContent=SND.music?'🎵':'🔇';m.classList.toggle('off',!SND.music)}}
+function renderSnd(){$('sndSet').innerHTML=`<button data-snd="music" class="${SND.music?'on':''}">🎵 おんがく ${SND.music?'あり':'なし'}</button><button data-snd="sfx" class="${SND.sfx?'on':''}">🔔 こうかおん ${SND.sfx?'あり':'なし'}</button>`}
+$('sndSet').onclick=e=>{const b=e.target.closest('[data-snd]');if(!b)return;SND[b.dataset.snd]=!SND[b.dataset.snd];saveSnd();renderSnd();ac();
+  if(b.dataset.snd==='sfx'&&SND.sfx)sfx.pins(1);musicSync(SND.music)};
+$('mus').onclick=()=>{SND.music=!SND.music;saveSnd();musicSync(true)};
+renderSnd();
+document.addEventListener('pointerdown',()=>{ac();if(!$('game').classList.contains('hide'))musicSync(true)},{once:true});
+// 点数が 大きく とびだす（10点いじょうは にじ色）
+function popScore(txt,cls){const d=document.createElement('div');d.className='pop '+(cls||'');d.textContent=txt;document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
+  if(cls==='rb')for(let k=0;k<14;k++){const e=document.createElement('div');e.className='kira';e.textContent=['✨','⭐','🌟','💫'][k%4];
+    const an=k/14*Math.PI*2,r=140+Math.random()*120;e.style.left='calc(50% - 17px)';e.style.top='calc(42% - 17px)';
+    e.style.setProperty('--dx',Math.cos(an)*r+'px');e.style.setProperty('--dy',Math.sin(an)*r+'px');e.style.animationDelay=(0.1+Math.random()*0.25)+'s';
+    document.body.appendChild(e);setTimeout(()=>e.remove(),1900)}}
+
 // ---- scoring ----
 const stat=tm=>{let s=0,run=0,out=false;for(const th of tm.throws){if(th.p===0){run++;if(run>=3)out=true}else{run=0;s+=th.p;if(s>50){s=25;th.bust=true}else th.bust=false}th.after=s}return{s,run,out}};
 function nextTurn(){const g=S.g,o=g.order||g.teams.map((_,i)=>i),n=o.length,p=o.indexOf(g.turn);for(let k=1;k<=n;k++){const i=o[(p+k)%n];if(!stat(g.teams[i]).out){g.turn=i;return}}}
 function record(p){
   const g=S.g;if(g.winner)return;(g.log=g.log||[]).push(g.turn);const tm=g.teams[g.turn];
   const who=tm.players[tm.throws.length%tm.players.length];
-  tm.throws.push({p,who});const st=stat(tm);
+  tm.throws.push({p,who});const st=stat(tm);const th=tm.throws[tm.throws.length-1];
+  if(p===0){sfx.miss();if(st.out){sfx.out();popScore('しっかく…','sm')}else popScore('ミス','sm')}
+  else{sfx.pins(p);if(th.bust){sfx.bust();setTimeout(()=>popScore('25点に もどる','sm'),350)}else{popScore('+'+p,p>=10?'rb':'');if(p>=10)sfx.clap(1.8,0.45)}}
   if(st.s===50)g.winner=tm.name;
   else{const alive=g.teams.filter(t=>!stat(t).out);if(alive.length===1)g.winner=alive[0].name;else nextTurn()}
-  closeOv();if(g.winner)autoSave();draw();keepCur();if(g.winner)celebrate();
+  closeOv();if(g.winner){autoSave();sfx.win()}draw();keepCur();if(g.winner)setTimeout(celebrate,p?600:0);
 }
 // keep an explicit log for undo
 $('undo').onclick=()=>{const g=S.g;if(!g.log||!g.log.length)return;const t=g.log.pop();g.teams[t].throws.pop();g.turn=t;g.winner=null;draw();keepCur()};
