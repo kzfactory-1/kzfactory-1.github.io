@@ -72,7 +72,7 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
   <div class="first"><b>先攻は？</b><div id="firstSel"></div></div>
   <div class="snd" id="sndSet"></div>
   <button class="go" id="start">しあい スタート！</button>
-  <audio id="bgm" src="bgm.mp3" loop preload="auto"></audio>
+  <audio id="bgm" src="bgm.mp3" loop preload="auto"></audio><audio id="bgmGame" src="bgm_game.mp3" loop preload="auto"></audio>
   <div class="app"><div><b>モルネコに もどる</b><span>ゲームで ねこと モルックの つづきを しよう</span></div><div class="appbtns"></div></div>
   <div class="hist"><h2>ほぞんした しあい</h2><div id="hist"></div></div>
   <p class="note">試作です。記録はこの端末のブラウザにだけ保存されます。</p>
@@ -232,7 +232,7 @@ function newGame(){
   if(S.first==='coin'){slotOrder(order=>{S.g.order=order;S.g.turn=order[0];show('game');draw()})}
   else{const f=+S.first;S.g.order=Array.from({length:n},(_,k)=>(f+k)%n);S.g.turn=f;show('game');draw()}
 }
-$('start').onclick=()=>{ac();musicSync(true);newGame()};
+$('start').onclick=()=>{ac();newGame();musicSync(true)};
 
 // ---- slot: 投げる順番を左のリールから決める ----
 function slotOrder(done){
@@ -299,17 +299,25 @@ const sfx={
 // モルネコの ファンファーレ（win.mp3 を index.html と 同じ ところに おくと そちらを ならす）
 const winClip=(()=>{const a=new Audio('win.mp3');const o={a,bad:false};a.preload='auto';a.addEventListener('error',()=>o.bad=true);return o})();
 // ファンファーレの 間は BGM を 小さく
-let duckT=0;function duck(sec){const m=$('bgm');if(!m)return;m.volume=0.12;clearTimeout(duckT);duckT=setTimeout(()=>{m.volume=0.45},sec*1000)}
+let duckT=0;function duck(sec){const m=bgm();if(!m)return;m.volume=0.12;clearTimeout(duckT);duckT=setTimeout(()=>{m.volume=bgmVol},sec*1000)}
 
-const bgm=()=>$('bgm');
-function musicSync(play){const a=bgm();if(!a)return;a.volume=0.45;if(SND.music&&play){const p=a.play();if(p&&p.catch)p.catch(()=>{})}else if(!SND.music)a.pause();
+// はじめの画面＝オープニング曲（bgm.mp3）、しあい中＝ゲームの曲（bgm_game.mp3）
+let gameBgmBad=false;$('bgmGame').addEventListener('error',()=>{gameBgmBad=true;if(!$('game').classList.contains('hide'))musicSync(true)});   // bgm_game.mp3 が ないときは オープニング曲の まま
+const bgm=()=>($('game').classList.contains('hide')||gameBgmBad||$('bgmGame').error)?$('bgm'):$('bgmGame');
+let bgmVol=0.45,fadeT=0;
+function musicSync(play){const cur=bgm(),other=cur===$('bgm')?$('bgmGame'):$('bgm');if(cur===other)return;
+  clearInterval(fadeT);
+  if(!SND.music){cur.pause();other.pause()}
+  else if(play){
+    if(!other.paused){let v=other.volume;fadeT=setInterval(()=>{v-=0.05;if(v<=0){other.pause();other.volume=bgmVol;clearInterval(fadeT)}else other.volume=v},30)}   // 前の曲を ふわっと 消す
+    cur.volume=bgmVol;if(cur.paused){cur.currentTime=0;const p=cur.play();if(p&&p.catch)p.catch(()=>{})}}
   const m=$('mus');if(m){m.textContent=SND.music?'🎵':'🔇';m.classList.toggle('off',!SND.music)}}
 function renderSnd(){$('sndSet').innerHTML=`<button data-snd="music" class="${SND.music?'on':''}">🎵 おんがく ${SND.music?'あり':'なし'}</button><button data-snd="sfx" class="${SND.sfx?'on':''}">🔔 こうかおん ${SND.sfx?'あり':'なし'}</button>`}
 $('sndSet').onclick=e=>{const b=e.target.closest('[data-snd]');if(!b)return;SND[b.dataset.snd]=!SND[b.dataset.snd];saveSnd();renderSnd();ac();
   if(b.dataset.snd==='sfx'&&SND.sfx)sfx.pins(1);musicSync(SND.music)};
 $('mus').onclick=()=>{SND.music=!SND.music;saveSnd();musicSync(true)};
 renderSnd();
-document.addEventListener('pointerdown',()=>{ac();if(!$('game').classList.contains('hide'))musicSync(true)},{once:true});
+document.addEventListener('pointerdown',()=>{ac();musicSync(true)},{once:true});
 // 点数が 大きく とびだす（10点いじょうは にじ色）
 function popScore(txt,cls){const d=document.createElement('div');d.className='pop '+(cls||'');d.textContent=txt;document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
   if(cls==='rb')for(let k=0;k<14;k++){const e=document.createElement('div');e.className='kira';e.textContent=['✨','⭐','🌟','💫'][k%4];
@@ -429,7 +437,7 @@ $('img').onclick=()=>{
 };
 function rr(x,a,b,w,h,r,f){x.fillStyle=f;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()}
 
-function show(id){$('setup').classList.toggle('hide',id!=='setup');$('game').classList.toggle('hide',id!=='game');if(id==='setup')renderSetup()}
+function show(id){$('setup').classList.toggle('hide',id!=='setup');$('game').classList.toggle('hide',id!=='game');if(id==='setup')renderSetup();if(AC||id==='game')musicSync(true)}
 
 // ---- boot / keep state across reloads ----
 function start(d){
