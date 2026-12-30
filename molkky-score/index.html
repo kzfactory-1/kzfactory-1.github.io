@@ -40,6 +40,8 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
 .modes button{background:var(--card);padding:12px 6px;font-weight:800;font-size:18px;box-shadow:0 3px 0 #0002}
 .modes button.on{background:var(--a);color:#fff}
 .modes small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.nreset{text-align:center;margin:-4px 0 10px}.nreset button{background:var(--card);border:2px solid var(--soft);padding:8px 16px;font-size:14px}
+.nreset button.warn{background:#ef5b4c;border-color:#ef5b4c;color:#fff}
 .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
 .tset{background:var(--card);border-radius:22px;padding:12px;border-top:10px solid var(--tc)}
 .tset b{display:block;margin-bottom:6px}
@@ -69,6 +71,7 @@ h1{font-size:36px;line-height:1.05;margin:8px 0 4px;font-weight:800}
   <p class="sub">本物のモルックの点数をつけよう。ぴったり50点で勝ち、こえたら25点、3回つづけてミスで失格。</p>
   <div class="modes" id="modes"></div>
   <div class="teams" id="tset"></div>
+  <div class="nreset"><button id="nameReset">↺ 名前を もとに もどす</button></div>
   <div class="first"><b>先攻は？</b><div id="firstSel"></div></div>
   <div class="snd" id="sndSet"></div>
   <button class="go" id="start">しあい スタート！</button>
@@ -317,6 +320,12 @@ $('sndSet').onclick=e=>{const b=e.target.closest('[data-snd]');if(!b)return;SND[
   if(b.dataset.snd==='sfx'&&SND.sfx)sfx.pins(1);musicSync(SND.music)};
 $('mus').onclick=()=>{SND.music=!SND.music;saveSnd();musicSync(true)};
 renderSnd();
+// 名前を もとに もどす（まちがえて おさないよう、2回 おしたら もどす）
+let nrT=0;$('nameReset').onclick=()=>{const b=$('nameReset');
+  if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='もう一回 おすと もとに もどるよ';clearTimeout(nrT);
+    nrT=setTimeout(()=>{b.classList.remove('warn');b.textContent='↺ 名前を もとに もどす'},3000);return}
+  clearTimeout(nrT);S.names=DEF.map(a=>a.slice());S.tnames=TEAM.slice();save();renderSetup();
+  b.classList.remove('warn');b.textContent='✓ もとに もどしたよ';setTimeout(()=>b.textContent='↺ 名前を もとに もどす',1500)};
 document.addEventListener('pointerdown',()=>{ac();musicSync(true)},{once:true});
 // ---- 画面を 暗く しない（スコアを つけている あいだ）----
 // iPhone（iOS 16.4〜）・Android の Chrome などで 使える「画面を つけっぱなしに する」しくみ。
