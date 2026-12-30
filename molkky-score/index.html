@@ -318,6 +318,17 @@ $('sndSet').onclick=e=>{const b=e.target.closest('[data-snd]');if(!b)return;SND[
 $('mus').onclick=()=>{SND.music=!SND.music;saveSnd();musicSync(true)};
 renderSnd();
 document.addEventListener('pointerdown',()=>{ac();musicSync(true)},{once:true});
+// ---- 画面を 暗く しない（スコアを つけている あいだ）----
+// iPhone（iOS 16.4〜）・Android の Chrome などで 使える「画面を つけっぱなしに する」しくみ。
+// アプリを 切りかえたり 画面を 消したり すると 外れるので、もどってきたら また つける。
+let wakeLock=null;
+async function keepAwake(){
+  try{if(!('wakeLock' in navigator)||document.visibilityState!=='visible'||(wakeLock&&!wakeLock.released))return;
+    wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null});}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+document.addEventListener('pointerdown',keepAwake);
+keepAwake();
 // 点数が 大きく とびだす（10点いじょうは にじ色）
 function popScore(txt,cls){const d=document.createElement('div');d.className='pop '+(cls||'');d.textContent=txt;document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
   if(cls==='rb')for(let k=0;k<14;k++){const e=document.createElement('div');e.className='kira';e.textContent=['✨','⭐','🌟','💫'][k%4];
